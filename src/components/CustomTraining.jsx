@@ -4,7 +4,7 @@ import * as mobilenet from '@tensorflow-models/mobilenet';
 import ConfidenceVisualizer from './ConfidenceVisualizer';
 
 function CustomTraining() {
-  const [categories, setCategories] = useState(['cat', 'dog']);
+  const [categories, setCategories] = useState(['burger', 'taco']);
   const [trainingImages, setTrainingImages] = useState({});
   const [model, setModel] = useState(null);
   const [training, setTraining] = useState(false);
@@ -73,12 +73,31 @@ function CustomTraining() {
   // SESSION-02: Students add image path generation logic
   function generateImagePaths(category, count) {
     const paths = [];
+
+    for (let i = 1; i <= count; i++) {
+      const file = `${category}-${String(i).padStart(2, '0')}.jpg`;
+      const path = `/training-library/${category}/${file}`;
+      paths.push(path);
+    }
+
     return paths;
   }
 
   // SESSION-02: Students add loading logic
   function loadTrainingImages() {
     console.log('Loading training images...');
+
+    const images = {};
+
+    for (const category of categories) {
+      images[category] = generateImagePaths(category, 30);
+    }
+
+    setTrainingImages(images);
+    
+    const total = categories.length * 30;
+    console.log(`Loaded ${total} training images`);
+
   }
 
   // SESSION-03: Students add tensor creation logic
@@ -89,8 +108,28 @@ function CustomTraining() {
     const labels = [];
     
     const net = await mobilenet.load();
-    
-    return { features: null, labels: null };
+
+    for (const category of categories) {
+      const categoryIndex = categories.indexOf(category);
+      
+      for (const path of trainingImages[category]) {
+        const img = await loadImage(path);
+        const feature = net.infer(img, true);
+        features.push(feature);
+        labels.push(categoryIndex);
+      }
+
+      const count = trainingImages[category].length;
+      console.log(`Processed ${count} ${category} images`);
+    }
+    const fTensor = tf.stack(features).squeeze([1]);
+    const lTensor = tf.oneHot(
+      tf.tensor1d(labels, 'int32'),
+      categories.length
+    );
+
+    features.forEach(feature => feature.dispose());
+    return { features: fTensor, labels: lTensor };
   }
 
   // SESSION-03: Students add training logic
@@ -108,9 +147,18 @@ function CustomTraining() {
     try {
       const data = await createTrainingData();
       const model = createModel();
+
+      await model.fit(
+        data.features,
+        data.labels,
+        trainingConfig
+      );
       
       setModel(model);
       console.log('Training complete!');
+
+      data.features.dispose();
+      data.labels.dispose();
     } catch (error) {
       console.error('Training error:', error);
       alert('Training failed. Check console for details.');

@@ -31,6 +31,11 @@ function PrebuiltClassifier() {
     console.log('Loading model...');
     
     try {
+      await tf.setBackend('webgl');
+      await tf.ready();
+      const model = await mobilenet.load();
+      setModel(model);
+
       console.log('Model loaded successfully!');
     } catch (error) {
       console.error('Error loading model:', error);
@@ -51,6 +56,11 @@ function PrebuiltClassifier() {
     console.log('Classifying image...');
 
     try {
+
+      const predictions = await model.classify(img);
+      console.log('Predictions:', predictions);
+      setPrediction(predictions[0]);
+
       console.log('Classification complete');
     } catch (error) {
       console.error('Error classifying image:', error);
